@@ -8,6 +8,7 @@
     python iconstyle.py sample fixtures/corpus -o style.json
     python iconstyle.py check  style.json new-icon.svg --json
 """
+
 import argparse
 import hashlib
 import json
@@ -25,9 +26,20 @@ SHAPES = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"}
 VERBS = set("MmLlHhVvCcSsQqTtAaZz")
 NUM_ATTRS = ("stroke-width", "rx", "ry")
 ENUM_ATTRS = ("stroke-linecap", "stroke-linejoin", "stroke")
-WEIGHT = {"S001": 25, "S002": 12, "S003": 15, "S004": 15, "S005": 8,
-          "S006": 8, "S007": 6, "S008": 4, "S009": 6, "S010": 5,
-          "S011": 20, "S012": 40}
+WEIGHT = {
+    "S001": 25,
+    "S002": 12,
+    "S003": 15,
+    "S004": 15,
+    "S005": 8,
+    "S006": 8,
+    "S007": 6,
+    "S008": 4,
+    "S009": 6,
+    "S010": 5,
+    "S011": 20,
+    "S012": 40,
+}
 
 
 class Usage(Exception):
@@ -85,14 +97,23 @@ def tokens(path):
 
     vb = (root.get("viewBox") or "").replace(",", " ").split()
     # 真实图标集把 stroke/fill/cap 写在根 <svg> 上靠继承传下去，得先收根上那层
-    inherit = {a: (root.get(a) or "").strip().lower() for a in
-               NUM_ATTRS + ENUM_ATTRS + ("fill",)}
+    inherit = {
+        a: (root.get(a) or "").strip().lower()
+        for a in NUM_ATTRS + ENUM_ATTRS + ("fill",)
+    }
     tok = {
         "path": path,
         "viewBox": [_num(x) for x in vb[2:4]] if len(vb) >= 4 else None,
-        "shapes": 0, "strokeWidths": [], "caps": [], "joins": [],
-        "colors": [], "radii": [], "verbs": [], "decimals": 0,
-        "fill": [], "transform": False,
+        "shapes": 0,
+        "strokeWidths": [],
+        "caps": [],
+        "joins": [],
+        "colors": [],
+        "radii": [],
+        "verbs": [],
+        "decimals": 0,
+        "fill": [],
+        "transform": False,
     }
     for el in root.iter():
         name = _local(el.tag)
@@ -111,8 +132,12 @@ def tokens(path):
                 continue
             tok["strokeWidths" if attr == "stroke-width" else "radii"].append(num)
             tok["decimals"] = max(tok["decimals"], _decimals(val))
-        for attr, slot in (("stroke-linecap", "caps"), ("stroke-linejoin", "joins"),
-                           ("stroke", "colors"), ("fill", "fill")):
+        for attr, slot in (
+            ("stroke-linecap", "caps"),
+            ("stroke-linejoin", "joins"),
+            ("stroke", "colors"),
+            ("fill", "fill"),
+        ):
             val = (el.get(attr) or inherit.get(attr) or "").strip().lower()
             if val:
                 tok[slot].append(val)
@@ -124,10 +149,15 @@ def tokens(path):
 
 def sample(ref_dir):
     """把一个参考目录变成契约。样本少于 2 个不给做，单张定不出范围。"""
-    files = sorted(
-        os.path.join(ref_dir, n) for n in os.listdir(ref_dir)
-        if n.lower().endswith(".svg")
-    ) if os.path.isdir(ref_dir) else []
+    files = (
+        sorted(
+            os.path.join(ref_dir, n)
+            for n in os.listdir(ref_dir)
+            if n.lower().endswith(".svg")
+        )
+        if os.path.isdir(ref_dir)
+        else []
+    )
     if len(files) < 2:
         raise Usage(f"{ref_dir}: 参考样本至少要 2 个 svg，现在 {len(files)} 个")
 
@@ -144,8 +174,7 @@ def sample(ref_dir):
     return {
         "version": 1,
         "source": os.path.basename(os.path.normpath(ref_dir)),
-        "samples": [{"sha256": _sha256(f),
-                     "name": os.path.basename(f)} for f in files],
+        "samples": [{"sha256": _sha256(f), "name": os.path.basename(f)} for f in files],
         "viewBox": span("viewBox"),
         "strokeWidths": _sorted_uniq([v for t in toks for v in t["strokeWidths"]]),
         "radii": _sorted_uniq([v for t in toks for v in t["radii"]]),
@@ -177,13 +206,19 @@ def check(contract, target):
     else:
         vb = contract.get("viewBox")
         if vb and not all(vb["min"] <= v <= vb["max"] for v in tok["viewBox"]):
-            _emit(findings, "S001", "svg",
-                  f"viewBox {tok['viewBox']} 越界 {vb['min']}-{vb['max']}")
+            _emit(
+                findings,
+                "S001",
+                "svg",
+                f"viewBox {tok['viewBox']} 越界 {vb['min']}-{vb['max']}",
+            )
     if tok["transform"] and not contract.get("transformAllowed"):
         _emit(findings, "S010", "svg", "用了 transform，样本里没有")
 
-    allowed = {k: set(contract.get(k) or []) for k in
-               ("strokeWidths", "radii", "caps", "joins", "colors", "verbs")}
+    allowed = {
+        k: set(contract.get(k) or [])
+        for k in ("strokeWidths", "radii", "caps", "joins", "colors", "verbs")
+    }
 
     for i, w in enumerate(tok["strokeWidths"]):
         if allowed["strokeWidths"] and w not in allowed["strokeWidths"]:
@@ -210,12 +245,21 @@ def check(contract, target):
         _emit(findings, "S007", "-", f"path 命令越界: {''.join(sorted(set(stray)))}")
 
     if "maxDecimals" in contract and tok["decimals"] > contract["maxDecimals"]:
-        _emit(findings, "S008", "-",
-              f"坐标精度 {tok['decimals']} 位，样本最多 {contract.get('maxDecimals')} 位")
+        _emit(
+            findings,
+            "S008",
+            "-",
+            f"坐标精度 {tok['decimals']} 位，样本最多 {contract.get('maxDecimals')} 位",
+        )
 
     sp = contract.get("shapes")
     if sp and not sp["min"] <= tok["shapes"] <= sp["max"]:
-        _emit(findings, "S009", "svg", f"{tok['shapes']} 个图形元素，样本 {sp['min']}-{sp['max']}")
+        _emit(
+            findings,
+            "S009",
+            "svg",
+            f"{tok['shapes']} 个图形元素，样本 {sp['min']}-{sp['max']}",
+        )
 
     penalty = sum(WEIGHT.get(f["code"], 5) for f in findings)
     return findings, penalty
@@ -261,8 +305,13 @@ def main(argv=None):
     targets = []
     for t in args.target:
         if os.path.isdir(t):
-            targets.extend(sorted(os.path.join(t, n) for n in os.listdir(t)
-                                  if n.lower().endswith(".svg")))
+            targets.extend(
+                sorted(
+                    os.path.join(t, n)
+                    for n in os.listdir(t)
+                    if n.lower().endswith(".svg")
+                )
+            )
         else:
             targets.append(t)
     if not targets:
@@ -274,17 +323,29 @@ def main(argv=None):
         findings, penalty = check(contract, target)
         s = score_of(penalty)
         worst = min(worst, s)
-        report.append({"target": target, "score": s,
-                       "verdict": "pass" if s >= args.threshold else "drift",
-                       "findings": findings})
+        report.append(
+            {
+                "target": target,
+                "score": s,
+                "verdict": "pass" if s >= args.threshold else "drift",
+                "findings": findings,
+            }
+        )
         if not args.json:
             print(f"{target}: score={s} {report[-1]['verdict']}")
             for f in findings:
                 print(f"  {f['code']} @{f['at']}: {f['detail']}")
 
     if args.json or args.out != "-":
-        body = json.dumps({"threshold": args.threshold, "results": report},
-                          ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        body = (
+            json.dumps(
+                {"threshold": args.threshold, "results": report},
+                ensure_ascii=False,
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        )
         if args.out == "-":
             sys.stdout.write(body)
         else:

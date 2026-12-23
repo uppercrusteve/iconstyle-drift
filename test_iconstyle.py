@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 """iconstyle-drift 的自测。全部用 unittest.TestCase，跑 python -m unittest discover -s . -t ."""
+
 import json
 import os
 import subprocess
@@ -18,8 +19,13 @@ CLEAN = os.path.join(HERE, "fixtures", "new-clean.svg")
 
 
 def run(*args):
-    return subprocess.run([sys.executable, os.path.join(HERE, "iconstyle.py"), *args],
-                          capture_output=True, text=True, encoding="utf-8", cwd=HERE)
+    return subprocess.run(
+        [sys.executable, os.path.join(HERE, "iconstyle.py"), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=HERE,
+    )
 
 
 class ContractTest(unittest.TestCase):
@@ -56,7 +62,9 @@ class ContractTest(unittest.TestCase):
     def test_too_few_samples_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "only.svg"), "w", encoding="utf-8") as fh:
-                fh.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"/>')
+                fh.write(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"/>'
+                )
             with self.assertRaises(iconstyle.Usage):
                 iconstyle.sample(d)
 
@@ -64,7 +72,9 @@ class ContractTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for i in range(2):
                 with open(os.path.join(d, f"x{i}.svg"), "w", encoding="utf-8") as fh:
-                    fh.write('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L1 1"/></svg>')
+                    fh.write(
+                        '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L1 1"/></svg>'
+                    )
             with self.assertRaises(iconstyle.Usage):
                 iconstyle.sample(d)
 
@@ -121,10 +131,20 @@ class DriftTest(unittest.TestCase):
         self.assertIn("S011", self.codes("noviewbox.svg"))
 
     def test_unparsable_and_non_svg(self):
-        self.assertEqual([f["code"] for f in iconstyle.check(self.c, os.path.join(DRIFT, "broken.svg"))[0]],
-                         ["S012"])
-        self.assertEqual([f["code"] for f in iconstyle.check(self.c, os.path.join(DRIFT, "notsvg.svg"))[0]],
-                         ["S012"])
+        self.assertEqual(
+            [
+                f["code"]
+                for f in iconstyle.check(self.c, os.path.join(DRIFT, "broken.svg"))[0]
+            ],
+            ["S012"],
+        )
+        self.assertEqual(
+            [
+                f["code"]
+                for f in iconstyle.check(self.c, os.path.join(DRIFT, "notsvg.svg"))[0]
+            ],
+            ["S012"],
+        )
 
     def test_score_never_negative(self):
         findings, penalty = iconstyle.check({}, os.path.join(DRIFT, "broken.svg"))
@@ -161,14 +181,17 @@ class CliTest(unittest.TestCase):
     def test_threshold_decides_verdict(self):
         target = os.path.join(DRIFT, "weight3.svg")
         self.assertEqual(run("check", self.contract, target).returncode, 0)
-        self.assertEqual(run("check", self.contract, target, "--threshold", "95").returncode, 1)
+        self.assertEqual(
+            run("check", self.contract, target, "--threshold", "95").returncode, 1
+        )
 
     def test_json_shape_is_stable(self):
         r = run("check", self.contract, CLEAN, "--json")
         data = json.loads(r.stdout)
         self.assertEqual(sorted(data), ["results", "threshold"])
-        self.assertEqual(sorted(data["results"][0]),
-                         ["findings", "score", "target", "verdict"])
+        self.assertEqual(
+            sorted(data["results"][0]), ["findings", "score", "target", "verdict"]
+        )
 
     def test_verdict_by_worst_of_batch(self):
         r = run("check", self.contract, CLEAN, os.path.join(DRIFT, "viewbox32.svg"))
@@ -191,7 +214,6 @@ class CliTest(unittest.TestCase):
         with open(self.contract, encoding="utf-8") as fh:
             self.assertEqual(json.load(fh), iconstyle.sample(CORPUS))
 
-
     def test_directory_target_expands(self):
         r = run("check", self.contract, CORPUS)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -204,8 +226,15 @@ class CliTest(unittest.TestCase):
 
     def test_out_writes_utf8_json(self):
         out = os.path.join(self.tmp.name, "report.json")
-        r = run("check", self.contract, os.path.join(DRIFT, "red.svg"),
-                        "--threshold", "90", "-o", out)
+        r = run(
+            "check",
+            self.contract,
+            os.path.join(DRIFT, "red.svg"),
+            "--threshold",
+            "90",
+            "-o",
+            out,
+        )
         self.assertEqual(r.returncode, 1)
         with open(out, encoding="utf-8") as fh:
             data = json.load(fh)
